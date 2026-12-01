@@ -14,7 +14,10 @@ wifi_table = [
     (b"BrandonWiFi_Attic_24", pw.Brandon),
     (b"BrandonGarage", pw.Brandon),
     (b"RobotsB17", pw.Epic),
-    (b"RobotsB18", pw.Epic) ]
+    (b"RobotsB18", pw.Epic),
+    (b"TP-LINK_AP_9F42", pw.WesBrandon),
+    (b"JCRH7_2_2.4GHz", pw.KenBrandon),
+    (b"KSBrandon",pw.KevBrandon)]
 
 google_ntp = ('216.239.35.0', 123)
 
