@@ -65,6 +65,7 @@ from machine import RTC
 from machine import Timer
 import history as hist
 import neo
+import gradient
 import ntptime as ntp
 import rtcmod as rtc
 import timehelp as th
@@ -74,26 +75,35 @@ import time
 Version = "V0.9, 12/10/23"
 ClockId = "dev_unit"
 
-critical_times = [
+critical_times = [ 
     ((15, 10), (15, 15), (0, 2, 4), neo.c_white, neo.c_blue, 10)] # pick up claire from school
 
-requested_render = (-1, -1, neo.c_red, neo.c_white, neo.c_blue, 0)
-last_render = (-100, -100, neo.c_black, neo.c_black)
+requested_render = (-1, -1, -1, neo.c_red, neo.c_white, neo.c_blue, 0)
+last_render = (-100, -100, -100, neo.c_black, neo.c_black)
 blink_counter = 0
 blink_even = False
 time_valid = False
 
+minute_colors = gradient.generate_color_gradient(60)
+
 def update_display(timer):
     global requested_render, last_render, blink_even, blink_counter
-    h, m, dc, dac, cc, blink_period = requested_render
+    h, m, sec, dc, dac, cc, blink_period = requested_render
     if blink_period > 0:
         blink_counter += 1
         if blink_counter > blink_period: blink_counter = 0
         if blink_counter >= blink_period / 2: dc = dac
-    new_render = (h, m, dc, cc)
+    else:
+        dc = minute_colors[m]
+        cc_indx = m + 30 # make the colon color 50% out of sync with the minutes
+        if cc_indx > 59: # keep everything in range
+            cc_indx -= 60
+        cc = minute_colors[cc_indx]
+        
+    new_render = (h, m, sec, dc, cc)
     if new_render != last_render:
         neo.solid(neo.c_black)
-        neo.render_time(h, m, dc, cc)
+        neo.render_time(h, m, sec, dc, cc)
         neo.show()
         last_render = new_render
         
@@ -217,7 +227,7 @@ def run():
         if years < 2010: valid_time = False
         else:            valid_time = True
         if not valid_time:
-            requested_render = (-1, -1, neo.c_red, neo.c_red, neo.c_white, 0)
+            requested_render = (-1, -1, -1, neo.c_red, neo.c_red, neo.c_white, 0)
             time.sleep(1.0)
             sync.sync_time(tutc, True)
             continue
@@ -247,9 +257,9 @@ def run():
             h = tlocal[3]
             if h > 8: dst_lockout = False      
         dc1, dc2, blink_period = critical_time_check(tlocal)
-        h, m = tlocal[3], tlocal[4]
+        h, m, sec = tlocal[3], tlocal[4], tlocal[5]
         h = th.h24_to_h12(h)
-        requested_render = (h, m, dc1, dc2, colon_color, blink_period)
+        requested_render = (h, m, sec, dc1, dc2, colon_color, blink_period)
         time.sleep(0.5)
         
         

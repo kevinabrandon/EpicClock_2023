@@ -4,6 +4,7 @@ import alphabet
 import time
 import ntptime as ntp
 import math
+import gradient
 
 # c_red = (255, 0, 0)
 # c_green = (0, 255, 0)
@@ -126,7 +127,7 @@ def counter():
         show()
         time.sleep(0.25)
          
-def render_time(hours, mins, color_digits, color_colon):
+def render_time(hours, mins, secs, color_digits, color_colon):
     ''' Writes the time digits to the display. Doesn't clear or show.'''
     err = False
     if hours < 0 or hours > 12: err = True
@@ -142,6 +143,7 @@ def render_time(hours, mins, color_digits, color_colon):
     alphabet.render(np, 14, color_colon, ":")
     alphabet.render(np, 19, color_digits, str_mins[0])
     alphabet.render(np, 26, color_digits, str_mins[1])
+    gradient.display_progress(secs/59.0,7)
     
 def show_wifi_ok(color_wifi=c_blue, color_ok=c_green):
     ''' Writes "wifi ok" to the display. Doesn't clear or show.'''
