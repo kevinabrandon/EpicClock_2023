@@ -75,8 +75,7 @@ Version = "V0.9, 12/10/23"
 ClockId = "dev_unit"
 
 critical_times = [
-    ((20, 50), (21, 05), (0, 1, 2, 3), neo.c_red, neo.c_white, 10),  
-    ((02, 55), (03, 01), (0, 1, 2, 3, 4, 5, 6), neo.c_red, neo.c_white, 8)]
+    ((15, 10), (15, 15), (0, 2, 4), neo.c_white, neo.c_blue, 10)] # pick up claire from school
 
 requested_render = (-1, -1, neo.c_red, neo.c_white, neo.c_blue, 0)
 last_render = (-100, -100, neo.c_black, neo.c_black)
