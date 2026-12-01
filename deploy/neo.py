@@ -8,6 +8,7 @@ import math
 import next_color
 import encoder
 import render_styles as RenderStyles
+import gradient
 
 
 # c_red = (255, 0, 0)
@@ -150,6 +151,8 @@ def render_time(hours, mins, sec, isAM, color_digits, color_colon, seconds_color
     ''' Writes the time digits to the display. Doesn't clear or show.'''
     if render_style == RenderStyles.BORING_MODE:
         digit_column = [3,9,13,17,23]
+    elif render_style == RenderStyles.RAINBOW_MODE:
+        digit_column = [2,9,14,19,26]    # centered; the seconds bar runs along the top row
     else: digit_column = [0,5,9,13,19]
     
     err = False
@@ -161,7 +164,7 @@ def render_time(hours, mins, sec, isAM, color_digits, color_colon, seconds_color
     else:
         str_hours = "%02d" % hours
         str_mins  = "%02d" % mins
-    if hours >= 10 or render_style == RenderStyles.BORING_MODE: alphabet.render(np, digit_column[0], dim_color(color_digits, brightness), str_hours[0])
+    if hours >= 10 or render_style in (RenderStyles.BORING_MODE, RenderStyles.RAINBOW_MODE): alphabet.render(np, digit_column[0], dim_color(color_digits, brightness), str_hours[0])
     
     alphabet.render(np, digit_column[1], dim_color(color_digits, brightness), str_hours[1])
     alphabet.render(np, digit_column[2], dim_color(color_colon, brightness), ":")
@@ -193,6 +196,10 @@ def render_time(hours, mins, sec, isAM, color_digits, color_colon, seconds_color
     elif render_style == RenderStyles.NUMBERED_SECONDS:
         alphabet.render_char(get_char_at_index(sec,1),25,dim_color(seconds_color, brightness), size='3x5')
         alphabet.render_char(get_char_at_index(sec,0),29,dim_color(seconds_color, brightness), size='3x5')
+    elif render_style == RenderStyles.RAINBOW_MODE:
+        # Rainbow seconds bar across the top row, filling left to right over the minute
+        for x in range(int(sec / 59.0 * PANEL_WIDTH)):
+            set_color(x, 7, dim_color(gradient.SECONDS_COLORS[x], brightness))
 
         
 

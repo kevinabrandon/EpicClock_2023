@@ -79,6 +79,7 @@ import access_point
 import log
 import gc
 import render_styles as RenderStyles
+import gradient
 
 Version = "V0.9, 12/10/23"
 ClockId = "dev_unit"
@@ -114,6 +115,7 @@ am_color_state = next_color.ColorStates.TO_BLUE
 COLOR_SPEED = 15
 clock_state = ClockStates.BRIGHTNESS
 brightness = 0.2
+render_style = RenderStyles.NUMBERED_SECONDS
 is_connected = False
 
 is_blink = False
@@ -127,12 +129,21 @@ def update_display(timer):
         gc.collect()
         tlocal = find_time()
 
-        digit_color_override, digit_blink_color = critical_time_check(tlocal)
-        if is_blink: digit_color_override = digit_blink_color
-        
         #todo fix colon color override for stale time
         #colon_color_override = update_colon_color(tlocal, hist.get_last_time_check())
         colon_color_override = colon_color
+
+        digit_color_override, digit_blink_color = critical_time_check(tlocal)
+        if digit_color_override is None:
+            # Not a critical time: normal colors.
+            if render_style == RenderStyles.RAINBOW_MODE and m >= 0:
+                # Digits take the color of the current minute; the colon runs half an hour out of phase.
+                digit_color_override = gradient.minute_color(m)
+                colon_color_override = gradient.minute_color(m + 30)
+            else:
+                digit_color_override = digit_color
+        elif is_blink:
+            digit_color_override = digit_blink_color
         
         #print(f"timer fired. Digit color: {digit_color}")
 
@@ -209,7 +220,7 @@ def update_colon_color(tutc, tlast_update):
     return colon_color
         
 def critical_time_check(t):
-    " Returns params for critical times, if active."
+    " Returns (color, blink_color) if a critical time is active, else (None, None)."
     wd = th.day_of_week(t)
     tchk = t[3] + (t[4] / 60.0)
     for ct in critical_times:
@@ -219,7 +230,7 @@ def critical_time_check(t):
         if wd in wds:
             if tchk >= tc1 and tchk <= tc2:
                 return (c1, c2)
-    return (digit_color, digit_color)
+    return (None, None)
 
 def wait_for_network_time(must_connect = False):
     global ssid, pw, ip
@@ -345,6 +356,8 @@ def read_history():
         digit_color, digit_color_state, colon_color, colon_color_state, seconds_color, seconds_color_state, am_color, am_color_state = hist.read_colors()
         
         render_style = hist.read_render_style()
+        if render_style >= len(RenderStyles.NAMES):   # eeprom never written: 0xff
+            render_style = RenderStyles.NUMBERED_SECONDS
     except Exception as e:
         print("could not read history! Excepion is: ",e)
     print(f"Saved color is: {digit_color}, saved state is: {digit_color_state}, saved colon color is: {colon_color}, saved colon state is: {colon_color_state}, saved brightness is: {brightness}, render style: {render_style}")
