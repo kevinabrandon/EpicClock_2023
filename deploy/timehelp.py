@@ -32,7 +32,7 @@ def daylight_savings_check(t):
     as an 8-tuple.'''
     years, month, date, hour, mins, secs, _, _ = t
     dow = day_of_week(t)
-    if month < 3 and month > 11: return False    # Dec, Jan, Feb are Standard Time
+    if month < 3 or month > 11: return False    # Dec, Jan, Feb are Standard Time
     if month > 3 and month < 11: return True     # Apr, May, Jun, July, Aug, Sept, Oct are Daylight Savgins
     # Its only March and November that are special cases
     dx = dow + 1       # Renumber weekdays so that Sunday is zero
@@ -42,13 +42,15 @@ def daylight_savings_check(t):
         # In March, we are DST if the previous sunday was on or after the 8th.
         if date_of_previous_sunday >= 8:
             if date > date_of_previous_sunday: return True
+            if date >= 15: return True      # a later Sunday, not the day of change
             # Its the day of change! DST starts at 2 am...
             if hour >= 2: return True
             return False
         return False
     # Its November. Standard time starts on the first Sunday...
-    if date_of_previous_sunday < 0: return True
+    if date_of_previous_sunday <= 0: return True
     if date > date_of_previous_sunday: return False
+    if date >= 8: return False      # a later Sunday, not the day of change
     # Its the day of change! Standard time starts at 2 am...
     if hour < 2: return True
     return False
