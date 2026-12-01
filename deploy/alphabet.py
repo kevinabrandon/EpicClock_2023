@@ -94,7 +94,8 @@ def show_char(c, column, color):
 def show_test():
     line = ''' ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,"'?!@_*#$%&()+-/:;<=>[\]^`{|}~'''
     for c in line:
-        show_char(c)
+        print(neo.c_blue)
+        show_char(c, 10, neo.c_blue)
         time.sleep(0.65)
 
 
