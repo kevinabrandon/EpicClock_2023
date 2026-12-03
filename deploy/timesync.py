@@ -93,8 +93,8 @@ def sync_new(tnow, override=False):
     elif tnow - last_try > 16 * 3600: doit = True #if it's in the 9 oclock hour and it's been 16 hours sense trying then 
     else: doit = False
     if not doit: return  #returns if it's not time to sync
-    
-    
+    last_try = tnow  # one attempt a night whatever happens; otherwise a failure would be retried, and logged, every loop for the whole hour
+
     if not ntp.is_connected(): #should still be connected.
         print("NTP not connected... cannot sync time")
         log.log("Time could not sync via NTP. NTP is not connected.") 
@@ -107,7 +107,6 @@ def sync_new(tnow, override=False):
     rtc.set_time(time.localtime(t))
     hist.time_check(t)
     str_tme = "Synced Time via NTP. Time set: " + str(time.localtime(t))
-    last_try = t
     print(str_tme)
     log.log(str_tme)
     

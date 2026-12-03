@@ -40,6 +40,8 @@ def connect_wifi(ssid, password, max_attempts=10, retry_interval=.1):
     return False
 
 
+REQUEST_TIMEOUT = 3.0  # seconds a client gets to send its request and to take the reply
+
 def start_server_loop(get_clock_values, update_colors, play_rainbow, send_message, on_loop, seconds_style):
     addr = socket.getaddrinfo('0.0.0.0', 80)[0][-1]
     s = socket.socket()
@@ -47,7 +49,6 @@ def start_server_loop(get_clock_values, update_colors, play_rainbow, send_messag
     s.bind(addr)
     s.listen(5)
     print('Listening on', addr)
-    time_string = "--:--"
 
     s.setblocking(False)
     
@@ -60,58 +61,75 @@ def start_server_loop(get_clock_values, update_colors, play_rainbow, send_messag
 
         if not readable: continue ## no connection so loop again otherwise we deal with the connection
         
-        conn, addr = s.accept()
+        try:
+            conn, addr = s.accept()
+        except OSError as e:
+            print(f"Accept failed: {e}")
+            continue
         print('Got a connection from', addr)
 
-        conn.setblocking(True)
-
+        # Whatever a client does, this loop must get back to on_loop(): it also runs the encoder and
+        # the nightly time sync, and while it waits here only the display timer keeps going. So never
+        # wait on a client longer than REQUEST_TIMEOUT, never let a bad request escape (that used to
+        # reset the clock), and always close the connection (lwIP on the Pico has room for only five).
         try:
-            request = conn.recv(1024)
-        except OSError as e:
-            if e.args[0] == errno.EAGAIN or e.args[0] == errno.EWOULDBLOCK:
-                print("No data to read.")
-            else:
-                print(f"Error: {e}")
+            handle_connection(conn, get_clock_values, update_colors, play_rainbow, send_message, seconds_style)
+        except Exception as e:
+            print(f"Error handling request: {e}")
+            log.log_exception(e, fatal=False)
         finally:
-            conn.setblocking(False)
-            
-        digit_color, colon_color, seconds_color, ampm_color, brightness, time_string, time_object = get_clock_values()
-        
-        current_values = {
-            "digit_color": digit_color,
-            "colon_color": colon_color,
-            "seconds_color": seconds_color,
-            "ampm_color": ampm_color,
-            "brightness": str(brightness),
-        }
-#         print("raw request: ", request)
-        if b"GET / " in request:
-            handle_index(conn)
-        elif b"GET /favicon.ico" in request:
-            handle_favicon(conn)
-        elif b"GET /styles.css" in request:
-            handle_css(conn)
-        elif b"GET /scripts.js" in request:
-            handle_script(conn)
-        elif b"POST /submit" in request:
-            handle_submit(request, current_values, update_colors, time_object, conn)
-        elif b"POST /refresh_time" in request:
-            handle_refresh_time(request, current_values, time_object, conn)
-        elif b"POST /play_rainbow" in request:
-            handle_play_rainbow(conn, play_rainbow)
-        elif b"POST /seconds_style" in request:
-            handle_seconds_style(conn, seconds_style)
-        elif b"POST /get_time_check_records" in request:
-            handle_get_time_check_records(conn)
-        elif b"POST /get_power_records" in request:
-            handle_get_power_records(conn)
-        elif b"POST /get_error_log" in request:
-            handle_get_error_log(conn)
-        elif b"POST /send_message" in request:
-            handle_send_message(request, send_message, conn)
-        elif b"POST /get_device_info" in request:
-            handle_get_device_info(conn, wlan)
-        
+            conn.close()
+
+def handle_connection(conn, get_clock_values, update_colors, play_rainbow, send_message, seconds_style):
+    conn.settimeout(REQUEST_TIMEOUT)  # blocking, but bounded: recv and the writes in send_data give up after this long
+
+    try:
+        request = conn.recv(1024)
+    except OSError as e:
+        print(f"No request received: {e}")  # the client connected but sent nothing in time, or went away
+        return
+    if not request:
+        print("Client closed the connection without a request.")
+        return
+
+    digit_color, colon_color, seconds_color, ampm_color, brightness, time_string, time_object = get_clock_values()
+    
+    current_values = {
+        "digit_color": digit_color,
+        "colon_color": colon_color,
+        "seconds_color": seconds_color,
+        "ampm_color": ampm_color,
+        "brightness": str(brightness),
+    }
+    if b"GET / " in request:
+        handle_index(conn)
+    elif b"GET /favicon.ico" in request:
+        handle_favicon(conn)
+    elif b"GET /styles.css" in request:
+        handle_css(conn)
+    elif b"GET /scripts.js" in request:
+        handle_script(conn)
+    elif b"POST /submit" in request:
+        handle_submit(request, current_values, update_colors, time_object, conn)
+    elif b"POST /refresh_time" in request:
+        handle_refresh_time(request, current_values, time_object, conn)
+    elif b"POST /play_rainbow" in request:
+        handle_play_rainbow(conn, play_rainbow)
+    elif b"POST /seconds_style" in request:
+        handle_seconds_style(conn, seconds_style)
+    elif b"POST /get_time_check_records" in request:
+        handle_get_time_check_records(conn)
+    elif b"POST /get_power_records" in request:
+        handle_get_power_records(conn)
+    elif b"POST /get_error_log" in request:
+        handle_get_error_log(conn)
+    elif b"POST /send_message" in request:
+        handle_send_message(request, send_message, conn)
+    elif b"POST /get_device_info" in request:
+        handle_get_device_info(conn, wlan)
+    else:
+        send_data(conn, b'HTTP/1.1 404 Not Found\n\n')
+
 def send_data(conn, data):
     while data:
         try:
