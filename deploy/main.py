@@ -333,7 +333,14 @@ def startup():
         print("RTC time is invaid.")
     else:
         time_valid = True
+        set_internal_clock((year, month, date, hours, mins, seconds, dow, doy))
     hist.power_cycle_increment(tuse)
+
+def set_internal_clock(t):
+    ''' Copies a DS3231 time 8-tuple (UTC) into the Pico's own RTC, so time.localtime() agrees with
+    the display's clock. The log timestamps use it; without this they start at 2021-01-01. '''
+    year, month, date, hours, mins, seconds, dow, doy = t
+    RTC().datetime((year, month, date, dow, hours, mins, seconds, 0))
     ssid, pw = wait_for_network_time(must_connect = not time_valid)
 
 def start_timer():

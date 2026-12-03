@@ -2,6 +2,7 @@
 # dlb, Dec 2023
 
 import time
+import machine
 import rtcmod as rtc
 import ntptime as ntp
 import history as hist
@@ -105,6 +106,8 @@ def sync_new(tnow, override=False):
         log.log("Time could not sync via NTP. NTP was connected but time came back as None") 
         return
     rtc.set_time(time.localtime(t))
+    year, month, date, hours, mins, seconds, dow, doy = time.localtime(t)
+    machine.RTC().datetime((year, month, date, dow, hours, mins, seconds, 0))  # the Pico's own clock too (log timestamps)
     hist.time_check(t)
     str_tme = "Synced Time via NTP. Time set: " + str(time.localtime(t))
     print(str_tme)
