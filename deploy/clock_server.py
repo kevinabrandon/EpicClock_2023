@@ -300,6 +300,7 @@ def handle_send_message(request, send_message, conn):
     message = "   "
     color = (255, 0, 0)
     isLargeText = True
+    speed = 20  # pixel columns per second; 20 is the old fixed rate
     for param in params:
         key, value = param.split('=')
         if key == "message":
@@ -308,8 +309,13 @@ def handle_send_message(request, send_message, conn):
             color = hex_to_rgb(value)
         elif key == "text_size":
             isLargeText = (value.lower() == "large")
-    
-    send_message(message, color, isLargeText)
+        elif key == "speed":
+            try:
+                speed = max(1, min(100, int(value)))
+            except ValueError:
+                pass
+
+    send_message(message, color, isLargeText, speed)
     send_data(conn, b'HTTP/1.1 200 OK\n\n')
     conn.close()
 

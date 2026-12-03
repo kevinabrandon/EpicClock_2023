@@ -76,11 +76,15 @@ def main():
     for f in args.files:
         data = pathlib.Path(f).read_bytes()
         name = remote_name(f)
-        query = urllib.parse.urlencode({"name": name, "key": key})
+        query = urllib.parse.urlencode({"name": name, "key": key}, safe="/")  # the clock takes the path literally
         try:
             status, text = post(f"{host}/update?{query}", data)
         except urllib.error.HTTPError as e:
-            sys.exit(f"{name}: HTTP {e.code}: {e.read().decode(errors='replace').strip()}")
+            try:
+                reason = e.read().decode(errors="replace").strip()
+            except OSError as read_error:
+                reason = f"(could not read the reply: {read_error})"
+            sys.exit(f"{name}: HTTP {e.code}: {reason}")
         print(f"{name}: {text}")
 
     if args.no_reset:

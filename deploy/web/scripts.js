@@ -122,9 +122,11 @@ function sendMessage() {
     }
     
     var xhr = new XMLHttpRequest();
+    var speed = document.getElementById("messageSpeed").value;
     var queryParams = "message_color=" + send_message_color.slice(1) +
                       "&message=" + encodeURIComponent(message_text) +
-                      "&text_size=" + selected_text_size; 
+                      "&text_size=" + selected_text_size +
+                      "&speed=" + speed;
 
     xhr.open("POST", "/send_message?" + queryParams, true);
     xhr.setRequestHeader("Content-type", "application/x-www-form-urlencoded");
@@ -250,6 +252,9 @@ document.getElementById("colonColorPicker").addEventListener("input", submitForm
 document.getElementById("secondsColorPicker").addEventListener("input", submitForm);
 document.getElementById("ampmColorPicker").addEventListener("input", submitForm);
 document.getElementById("brightnessPicker").addEventListener("input", updateBrightnessLabel);
+document.getElementById("messageSpeed").addEventListener("input", function () {
+    document.getElementById("messageSpeedValue").textContent = this.value;
+});
 
 window.onload = function() {
     refreshTime();

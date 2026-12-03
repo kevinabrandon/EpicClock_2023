@@ -52,6 +52,11 @@
             <input type="radio" id="largeText" name="textSize" value="large" checked>
             <label for="largeText">Large Text</label>
         </div>
+        <div>
+            <label for="messageSpeed">Speed</label>
+            <input type="range" id="messageSpeed" name="speed" min="5" max="60" value="20">
+            <span id="messageSpeedValue">20</span> columns/s
+        </div>
         <button id="sendMessageButton" onclick="sendMessage()">Send</button>
     </div>
     <div id="deviceInfo" class="settings-box">

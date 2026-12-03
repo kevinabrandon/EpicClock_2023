@@ -721,9 +721,10 @@ def get_time_string():
     else: am_or_pm = "pm"
     return f"{h12}:{m:02d}:{s:02d} {am_or_pm}"
 
-def draw_message_from_server(message, color, isLarge):
+def draw_message_from_server(message, color, isLarge, speed=20):
+    '''Scrolls a message across the display; speed is in pixel columns per second (20 was the old fixed rate).'''
     stop_timer()
-    neo.scroll_text(message,neo.dim_color(color, brightness), .05, isLarge)
+    neo.scroll_text(message,neo.dim_color(color, brightness), 1.0 / speed, isLarge)
     start_timer()
 def save_render_style():
     hist.write_render_style(render_style)
