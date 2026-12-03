@@ -397,14 +397,18 @@ def run():
         
         #start the sever loop to continually listen for for connections. Pass in on_loop function to be ran each loop
         server.start_server_loop(get_colors_for_server, update_colors_from_server, play_rainbow, draw_message_from_server, on_loop, toggle_render_style)
+    except KeyboardInterrupt:
+        # Ctrl-C from a USB terminal: hand over to the REPL instead of resetting (which used to
+        # restart the program and need another Ctrl-C). The display timer keeps running.
+        print("Stopped from the terminal. Ctrl-D (or machine.soft_reset()) restarts the clock.")
+        raise
     except Exception as e:
         log.log_exception(e)
         print ("server crashed!!!!")
         print (f"Error: {e}")
-    finally:
-        #if we get here the main loop exited for some reason.
-        print("Resetting!!!!")
-        machine.soft_reset()
+    #if we get here the main loop exited for some reason.
+    print("Resetting!!!!")
+    machine.soft_reset()
 
 state_loops = 0
 def on_loop():
