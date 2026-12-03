@@ -400,20 +400,37 @@ def shift_horizontally(direction=1, shift_amount=16):
     for i in range(N):
         np[i] = shifted_pixels[i]
         
-def shift_left():
-    '''Shifts pixels horizontally left, moving them over one spot to the left. '''
-    # Create a temporary list to store the shifted colors
-    shifted_pixels = [(0,0,0)] * N
-    i = 0
+def _shift_left_sources():
+    '''For each pixel, the index of the pixel one column to the right (the columns snake, so the
+    neighbour is i+15 at the bottom of a column down to i+1 at the top), or -1 at the right edge.'''
+    sources = []
     shift = 15
-    while(i < N):
-        if i + shift < N: shifted_pixels[i] = np[i + shift]
-        shift -= 2
-        if shift <1: shift = 15
-        i += 1
-    # Update NeoPixels with the shifted colors
     for i in range(N):
-        np[i] = shifted_pixels[i]
+        sources.append(i + shift if i + shift < N else -1)
+        shift -= 2
+        if shift < 1: shift = 15
+    return sources
+
+SHIFT_LEFT_SOURCES = _shift_left_sources()
+_shift_scratch = bytearray(N * 3)
+
+def shift_left():
+    '''Shifts pixels horizontally left, moving them over one spot to the left.
+
+    Works on the NeoPixel byte buffer directly (3 bytes per pixel, whatever their order) with a
+    precomputed source index per pixel, about ten times faster than reading and writing each pixel
+    as a tuple, which matters because scroll_text calls this once per column.'''
+    buf = np.buf
+    new = _shift_scratch
+    for i in range(N):
+        s = SHIFT_LEFT_SOURCES[i]
+        d = i * 3
+        if s < 0:
+            new[d] = new[d + 1] = new[d + 2] = 0
+        else:
+            s *= 3
+            new[d:d + 3] = buf[s:s + 3]
+    buf[:] = new
 def fade_out(brightness):
     '''Fades out NeoPixels with the specified brightness.'''
     max_color_value = 0
@@ -441,14 +458,20 @@ def scroll_text(text, color=(5, 5, 5), delay=0.4, isLarge = True):
         font = '3x5'
         char_width = 4
         row = 1
+    # Pace by the clock, not by sleeping: each column is due 'delay' after the previous one, and the
+    # sleep is whatever is left after drawing it, so the speed asked for is the speed shown (down to
+    # the time one column takes to draw and write, a few milliseconds).
+    step_ms = max(1, int(delay * 1000))
+    due = time.ticks_ms()
     for char in text:
         w = 0
         #print(f"Scrolling character: {char}")
         while w < char_width:
-            shift_left()         
+            shift_left()
             alphabet.render_char(char, PANEL_WIDTH - w, color, font, row)  # draws partial letter
             show()
-            time.sleep(delay)
+            due = time.ticks_add(due, step_ms)
+            time.sleep_ms(max(0, time.ticks_diff(due, time.ticks_ms())))
             if(encoder.did_button_press()):
                 clear()
                 show()
@@ -459,7 +482,8 @@ def scroll_text(text, color=(5, 5, 5), delay=0.4, isLarge = True):
     while i<PANEL_WIDTH:
         shift_left()
         show()
-        time.sleep(delay)
+        due = time.ticks_add(due, step_ms)
+        time.sleep_ms(max(0, time.ticks_diff(due, time.ticks_ms())))
         i+=1
         
 scroll_text_string = ""
