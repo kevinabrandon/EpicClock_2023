@@ -105,7 +105,9 @@ def new_render(c, column, color):
 # They render in both text sizes (7 rows fit above the bottom row the small font starts on) and scroll_text asks
 # char_width() so a wide icon gets its room. Send them in a message URL-encoded as UTF-8 (the airplane is %E2%9C%88).
 ICONS = {
-    '✈': (0x04, 0x0D, 0x19, 0x7F, 0x19, 0x0D, 0x04),   # airplane, seen from above, nose up, swept wings
+    # airplane as the emoji draws it: nose to the top right, body on the diagonal, swept wings (one out to the
+    # left, one straight down from the body), a small tail at the bottom left
+    '✈': (0x0A, 0x0B, 0x0C, 0x0F, 0x10, 0x20, 0x40),
     '♥': (0x38, 0x7C, 0x3E, 0x7C, 0x38),               # heart
 }
 
