@@ -127,6 +127,10 @@ def handle_connection(conn, get_clock_values, update_colors, play_rainbow, send_
         handle_send_message(request, send_message, conn)
     elif b"POST /get_device_info" in request:
         handle_get_device_info(conn, wlan)
+    elif b"POST /update?" in request:
+        handle_update(request, conn)
+    elif b"POST /reset?" in request:
+        handle_reset(request, conn)
     else:
         send_data(conn, b'HTTP/1.1 404 Not Found\n\n')
 
@@ -341,6 +345,90 @@ def handle_get_device_info(conn, wlan):
     conn.close()
 
 
+
+# --- Over-the-air code updates -----------------------------------------------------------------
+#
+# Enabled only when a file ota_cfg.py with  KEY = "some secret"  is on the clock (it is not in the
+# repo). development/ota_deploy.py on a computer uses these two endpoints to replace the code over
+# Wi-Fi instead of over USB:
+#
+#   POST /update?name=<file>&key=<KEY>   body = the new contents; written to <file>.new on the
+#                                        clock's flash, then renamed over <file>
+#   POST /reset?key=<KEY>                soft reset, so the new code starts
+#
+# A reset is the same as unplugging and plugging the clock back in, minus the wifi reconnect; the
+# saved settings in the EEPROM are untouched.
+
+def ota_key():
+    try:
+        import ota_cfg
+        return ota_cfg.KEY
+    except ImportError:
+        return None
+
+def query_params(request):
+    ''' The ?a=b&c=d part of the request line as a dict, values not decoded. '''
+    path = request.split(b'\r\n')[0].split(b' ')[1].decode('utf-8')
+    params = {}
+    for param in path.partition('?')[2].split('&'):
+        key, _, value = param.partition('=')
+        if key: params[key] = value
+    return params
+
+def ota_allowed(request, conn):
+    key = ota_key()
+    if key is None:
+        send_data(conn, b'HTTP/1.1 403 Forbidden\n\nOTA updates are not enabled on this clock (no ota_cfg.py).\n')
+        return False
+    if query_params(request).get("key") != key:
+        send_data(conn, b'HTTP/1.1 403 Forbidden\n\nWrong key.\n')
+        return False
+    return True
+
+def handle_update(request, conn):
+    import os
+    if not ota_allowed(request, conn): return
+    name = query_params(request).get("name", "")
+    ok_chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./"
+    if not name or ".." in name or name.startswith("/") or any(c not in ok_chars for c in name):
+        send_data(conn, b'HTTP/1.1 400 Bad Request\n\nBad file name.\n')
+        return
+    head, _, body = request.partition(b"\r\n\r\n")
+    length = None
+    for line in head.split(b"\r\n"):
+        if line.lower().startswith(b"content-length:"):
+            length = int(line.split(b":")[1])
+    if length is None:
+        send_data(conn, b'HTTP/1.1 411 Length Required\n\n')
+        return
+    tmp = name + ".new"
+    got = 0
+    with open(tmp, "wb") as f:
+        f.write(body)
+        got += len(body)
+        while got < length:
+            chunk = conn.recv(min(1024, length - got))   # REQUEST_TIMEOUT applies to each read
+            if not chunk: break
+            f.write(chunk)
+            got += len(chunk)
+    if got != length:
+        os.remove(tmp)
+        send_data(conn, ('HTTP/1.1 400 Bad Request\n\nGot %d of %d bytes, file not replaced.\n' % (got, length)).encode())
+        return
+    os.rename(tmp, name)
+    note = "OTA update: wrote %s (%d bytes)" % (name, got)
+    print(note)
+    log.log(note)
+    send_data(conn, ('HTTP/1.1 200 OK\n\n%s.\n' % note).encode())
+
+def handle_reset(request, conn):
+    if not ota_allowed(request, conn): return
+    print("OTA reset requested")
+    log.log("OTA reset requested")
+    send_data(conn, b'HTTP/1.1 200 OK\n\nResetting.\n')
+    conn.close()
+    time.sleep(0.5)
+    machine.soft_reset()
 
 def classify_signal_strength(rssi):
     if rssi >= -50:
