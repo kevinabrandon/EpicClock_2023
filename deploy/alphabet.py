@@ -100,7 +100,31 @@ def new_render(c, column, color):
             if (b & 0x01) != 0: neo.set_color(icol + column, irow, color)
             b = (b >> 1) & 0x07F
 
+# Icons: characters beyond ASCII drawn from their own column tuples, 7 rows tall, any width. Each entry is one
+# column per byte, left to right, bit 0 the bottom row and bit 6 the top, the same way as font_5x7 only unpacked.
+# They render in both text sizes (7 rows fit above the bottom row the small font starts on) and scroll_text asks
+# char_width() so a wide icon gets its room. Send them in a message URL-encoded as UTF-8 (the airplane is %E2%9C%88).
+ICONS = {
+    '✈': (0x04, 0x0D, 0x19, 0x7F, 0x19, 0x0D, 0x04),   # airplane, seen from above, nose up, swept wings
+    '♥': (0x38, 0x7C, 0x3E, 0x7C, 0x38),               # heart
+}
+
+def char_width(c, size='5x7'):
+    ''' Columns a character takes in scroll_text, including the one-column gap after it. '''
+    if c in ICONS:
+        return len(ICONS[c]) + 1
+    return 6 if size == '5x7' else 4
+
+def render_icon(c, column, color, r=0):
+    for icol, b in enumerate(ICONS[c]):
+        for irow in range(7):
+            if b & (1 << irow):
+                neo.set_color(icol + column, irow + r, color)
+
 def render_char(c, column, color, size='5x7', r=0):
+    if c in ICONS:
+        render_icon(c, column, color, r)
+        return
     if size == '5x7':
         font = font_5x7
         font_width = 5

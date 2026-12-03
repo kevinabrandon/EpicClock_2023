@@ -17,6 +17,27 @@ def rgb_to_hex(rgb):
 def hex_to_rgb(hex_color):
     return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
 
+def url_decode(value):
+    ''' One query-string value: %xx escapes and + become the bytes they stand for, read as UTF-8, so a message
+    can carry the icons alphabet.py knows (the airplane, for one), not just ASCII. '''
+    out = bytearray()
+    i = 0
+    while i < len(value):
+        c = value[i]
+        if c == '%' and i + 2 < len(value):
+            try:
+                out.append(int(value[i + 1:i + 3], 16))
+                i += 3
+                continue
+            except ValueError:
+                pass
+        out += (' ' if c == '+' else c).encode('utf-8')
+        i += 1
+    try:
+        return bytes(out).decode('utf-8')
+    except UnicodeError:
+        return ''.join(chr(b) for b in out)
+
 def connect_wifi(ssid, password, max_attempts=10, retry_interval=.1):
     global wlan
     wlan = network.WLAN(network.STA_IF)
@@ -294,8 +315,7 @@ def handle_get_power_records(conn):
 def handle_send_message(request, send_message, conn):
     path = request.split(b'\r\n')[0].split(b' ')[1].decode('utf-8')
     query_string = path[len("/send_message?"):]
-    decoded_query_string = ure.sub('%[0-9a-fA-F][0-9a-fA-F]', lambda m: chr(int(m.group(0)[1:], 16)), query_string)
-    params = decoded_query_string.split('&')
+    params = query_string.split('&')
 
     message = "   "
     color = (255, 0, 0)
@@ -303,6 +323,7 @@ def handle_send_message(request, send_message, conn):
     speed = 20  # pixel columns per second; 20 is the old fixed rate
     for param in params:
         key, value = param.split('=')
+        value = url_decode(value)
         if key == "message":
             message += value
         elif key == "message_color":

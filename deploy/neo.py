@@ -465,6 +465,7 @@ def scroll_text(text, color=(5, 5, 5), delay=0.4, isLarge = True):
     due = time.ticks_ms()
     for char in text:
         w = 0
+        char_width = alphabet.char_width(char, font)   # icons are wider than letters
         #print(f"Scrolling character: {char}")
         while w < char_width:
             shift_left()
