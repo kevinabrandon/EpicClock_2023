@@ -63,7 +63,7 @@ def connect_wifi(ssid, password, max_attempts=10, retry_interval=.1):
 
 REQUEST_TIMEOUT = 3.0  # seconds a client gets to send its request and to take the reply
 
-def start_server_loop(get_clock_values, update_colors, play_rainbow, send_message, on_loop, seconds_style):
+def start_server_loop(get_clock_values, update_colors, play_rainbow, send_message, on_loop, seconds_style, colon_style=None):
     addr = socket.getaddrinfo('0.0.0.0', 80)[0][-1]
     s = socket.socket()
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # Allow reusing the address
@@ -94,14 +94,14 @@ def start_server_loop(get_clock_values, update_colors, play_rainbow, send_messag
         # wait on a client longer than REQUEST_TIMEOUT, never let a bad request escape (that used to
         # reset the clock), and always close the connection (lwIP on the Pico has room for only five).
         try:
-            handle_connection(conn, get_clock_values, update_colors, play_rainbow, send_message, seconds_style)
+            handle_connection(conn, get_clock_values, update_colors, play_rainbow, send_message, seconds_style, colon_style)
         except Exception as e:
             print(f"Error handling request: {e}")
             log.log_exception(e, fatal=False)
         finally:
             conn.close()
 
-def handle_connection(conn, get_clock_values, update_colors, play_rainbow, send_message, seconds_style):
+def handle_connection(conn, get_clock_values, update_colors, play_rainbow, send_message, seconds_style, colon_style=None):
     conn.settimeout(REQUEST_TIMEOUT)  # blocking, but bounded: recv and the writes in send_data give up after this long
 
     try:
@@ -138,6 +138,8 @@ def handle_connection(conn, get_clock_values, update_colors, play_rainbow, send_
         handle_play_rainbow(conn, play_rainbow)
     elif b"POST /seconds_style" in request:
         handle_seconds_style(conn, seconds_style)
+    elif b"POST /colon_style" in request:
+        handle_colon_style(conn, colon_style)
     elif b"POST /get_time_check_records" in request:
         handle_get_time_check_records(conn)
     elif b"POST /get_power_records" in request:
@@ -289,6 +291,15 @@ def handle_play_rainbow(conn, play_rainbow):
 def handle_seconds_style(conn, seconds_style):
     seconds_style()
     send_data(conn, b'HTTP/1.1 200 OK\n\n')
+    conn.close()
+
+def handle_colon_style(conn, colon_style):
+    ''' Steps the colon to its next style (Solid, Blink, Pulse, Blend) and answers with the new name. '''
+    if colon_style is None:
+        send_data(conn, b'HTTP/1.1 404 Not Found\n\n')
+        return
+    name = colon_style()
+    send_data(conn, ('HTTP/1.1 200 OK\nContent-Type: text/plain\n\n%s' % name).encode())
     conn.close()
 
 def handle_get_error_log(conn):

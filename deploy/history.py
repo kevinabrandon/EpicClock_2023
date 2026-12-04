@@ -70,6 +70,13 @@ def write_render_style(render_style):
     
 def read_render_style():
     return rt.read_eeprom(PAGE_BRIGHT*PAGE_SIZE+3, 1)[0]
+
+def write_colon_style(colon_style):
+    rt.write_eeprom(PAGE_BRIGHT * PAGE_SIZE + 4, [colon_style])
+
+def read_colon_style():
+    ''' 0xff when never written. '''
+    return rt.read_eeprom(PAGE_BRIGHT*PAGE_SIZE+4, 1)[0]
     
 def write_brightness(brightness):
     ''' Writes the brightness into eeprom as 2 bytes'''

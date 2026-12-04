@@ -169,6 +169,21 @@ function toggleSecondsStyle() {
     xhr.send();
 }
 
+function toggleColonStyle() {
+    showLoading(true);
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", "colon_style", true);
+    xhr.onreadystatechange = function() {
+        if (xhr.readyState == 4){
+            showLoading(false);
+            if (xhr.status == 200) {
+                document.getElementById("colonStyleName").textContent = "now: " + xhr.responseText.trim();
+            }
+        }
+    };
+    xhr.send();
+}
+
 function updateBrightnessLabel() {
     var sliderValue = parseFloat(document.getElementById("brightnessPicker").value);
     var brightness = Math.pow(10, sliderValue) / 10;

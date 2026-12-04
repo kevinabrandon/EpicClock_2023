@@ -81,6 +81,7 @@ import gc
 import timesync as sync
 import render_styles as RenderStyles
 import gradient
+import math
 
 Version = "V0.9, 12/10/23"
 ClockId = "dev_unit"
@@ -117,6 +118,7 @@ COLOR_SPEED = 15
 clock_state = ClockStates.BRIGHTNESS
 brightness = 0.2
 render_style = RenderStyles.NUMBERED_SECONDS
+colon_style = RenderStyles.COLON_SOLID
 is_connected = False
 
 is_blink = False
@@ -160,7 +162,8 @@ def update_display(timer):
                 digit_color_override = digit_color
         elif is_blink:
             digit_color_override = digit_blink_color
-        
+        colon_color_override = colon_for(colon_color_override, digit_color_override, sec_frac)
+
         #print(f"timer fired. Digit color: {digit_color}")
 
         neo.solid(neo.c_black)
@@ -182,6 +185,30 @@ def update_display(timer):
             crash_counter = 1  # Reset counter if more than 10 seconds have passed since last crash
         last_crash = current_time
     
+def colon_for(colon, digits, frac):
+    '''The colon's color this frame, per colon_style. frac is how far into the second we are (0 to 1);
+    the soft styles follow a cosine, so they are at rest at the top of the second and fully changed
+    half way through. In Rainbow the colon and digits are half an hour apart on the gradient, so Blend
+    swings between those two hues.'''
+    if colon_style == RenderStyles.COLON_BLINK:
+        return colon if frac < 0.5 else neo.c_black
+    if colon_style == RenderStyles.COLON_PULSE or colon_style == RenderStyles.COLON_BLEND:
+        w = 0.5 - 0.5 * math.cos(2 * math.pi * frac)    # 0 -> 1 -> 0 over the second
+        if colon_style == RenderStyles.COLON_PULSE:
+            return neo.dim_color(colon, 1 - 0.67 * w)
+        return tuple(int(a + (b - a) * w) for a, b in zip(colon, digits))
+    return colon
+
+def save_colon_style():
+    hist.write_colon_style(colon_style)
+
+def toggle_colon_style():
+    '''Next colon style (Solid, Blink, Pulse, Blend, round and round); returns its name.'''
+    global colon_style
+    colon_style = (colon_style + 1) % len(RenderStyles.COLON_NAMES)
+    save_colon_style()
+    return RenderStyles.COLON_NAMES[colon_style]
+
 dst_lockout = False
 last_dst = True
 def find_time():
@@ -364,7 +391,7 @@ def stop_timer():
     
 def read_history():
     '''reads the history from eeprom and saves it to our global variables'''
-    global brightness, digit_color, digit_color_state, colon_color, colon_color_state, seconds_color, seconds_state, am_color, am_color_state, render_style
+    global brightness, digit_color, digit_color_state, colon_color, colon_color_state, seconds_color, seconds_state, am_color, am_color_state, render_style, colon_style
 
     try:
         brightness = hist.read_brightness()
@@ -379,6 +406,9 @@ def read_history():
         render_style = hist.read_render_style()
         if render_style >= len(RenderStyles.NAMES):   # eeprom never written: 0xff
             render_style = RenderStyles.NUMBERED_SECONDS
+        colon_style = hist.read_colon_style()
+        if colon_style >= len(RenderStyles.COLON_NAMES):
+            colon_style = RenderStyles.COLON_SOLID
     except Exception as e:
         print("could not read history! Excepion is: ",e)
     print(f"Saved color is: {digit_color}, saved state is: {digit_color_state}, saved colon color is: {colon_color}, saved colon state is: {colon_color_state}, saved brightness is: {brightness}, render style: {render_style}")
@@ -416,7 +446,7 @@ def run():
                 is_connected = server.connect_wifi(ssid, pw)
         
         #start the sever loop to continually listen for for connections. Pass in on_loop function to be ran each loop
-        server.start_server_loop(get_colors_for_server, update_colors_from_server, play_rainbow, draw_message_from_server, on_loop, toggle_render_style)
+        server.start_server_loop(get_colors_for_server, update_colors_from_server, play_rainbow, draw_message_from_server, on_loop, toggle_render_style, toggle_colon_style)
     except KeyboardInterrupt:
         # Ctrl-C from a USB terminal: hand over to the REPL instead of resetting (which used to
         # restart the program and need another Ctrl-C). The display timer keeps running.
