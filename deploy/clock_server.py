@@ -173,62 +173,41 @@ def send_data(conn, data):
             print(f"Error: {e}")
             break
         
+FILE_CHUNK = 512
+
+def send_file(conn, path, content_type):
+    ''' Serves a file from flash in small pieces. Reading a whole file into one bytes object needs
+    that much contiguous heap, and after hours of running the heap is fragmented enough that a
+    9 KB read can fail with MemoryError even with plenty of memory free; 512 bytes always fits. '''
+    try:
+        f = open(path, "rb")
+    except OSError as e:
+        print(f"Cannot open {path}: {e}")
+        send_data(conn, b'HTTP/1.1 404 Not Found\n\n')
+        conn.close()
+        return
+    try:
+        send_data(conn, ('HTTP/1.1 200 OK\nContent-Type: %s\n\n' % content_type).encode())
+        while True:
+            chunk = f.read(FILE_CHUNK)
+            if not chunk:
+                break
+            send_data(conn, chunk)
+    finally:
+        f.close()
+        conn.close()
+
 def handle_index(conn):
-    try:
-        print("send html")
-        with open("web/index.html", "rb") as f:  # Adjust the path to your CSS file
-            html_data = f.read()
-            
-        send_data(conn, b'HTTP/1.1 200 OK\nContent-Type: Content-Type: text/html; charset=utf-8\n\n')
-        send_data(conn, html_data)
-        conn.close()
-    except OSError as e:
-        print(f"Error while serving CSS file: {e}")
-        send_data(conn, b'HTTP/1.1 404 Not Found\n\n')  
-    finally:
-        conn.close()
-        
+    send_file(conn, "web/index.html", "text/html; charset=utf-8")
+
 def handle_favicon(conn):
-    try:
-        with open("web/favicon.png", "rb") as f:
-            favicon_data = f.read()
-            
-        send_data(conn, b'HTTP/1.1 200 OK\nContent-Type: image/x-icon\n\n')
-        send_data(conn, favicon_data)
-        conn.close()
-    except OSError as e:
-        print(f"Error while serving favicon: {e}")
-        send_data(conn, b'HTTP/1.1 404 Not Found\n\n')  
-    finally:
-        conn.close()
-        
+    send_file(conn, "web/favicon.png", "image/png")
+
 def handle_css(conn):
-    try:
-        with open("web/styles.css", "rb") as f:  # Adjust the path to your CSS file
-            css_data = f.read()
-            
-        send_data(conn, b'HTTP/1.1 200 OK\nContent-Type: text/css\n\n')
-        send_data(conn, css_data)
-        conn.close()
-    except OSError as e:
-        print(f"Error while serving CSS file: {e}")
-        send_data(conn, b'HTTP/1.1 404 Not Found\n\n')  
-    finally:
-        conn.close()
-        
+    send_file(conn, "web/styles.css", "text/css")
+
 def handle_script(conn):
-    try:
-        with open("web/scripts.js", "rb") as f:  # Adjust the path to your JavaScript file
-            script_data = f.read()
-            
-        send_data(conn, b'HTTP/1.1 200 OK\nContent-Type: text/javascript\n\n')
-        send_data(conn, script_data)
-        conn.close()
-    except OSError as e:
-        print(f"Error while serving JavaScript file: {e}")
-        send_data(conn, b'HTTP/1.1 404 Not Found\n\n')  
-    finally:
-        conn.close()
+    send_file(conn, "web/scripts.js", "text/javascript")
     
 def handle_submit(request, current_values, update_colors, time_object, conn):
     path = request.split(b'\r\n')[0].split(b' ')[1].decode('utf-8')
@@ -366,6 +345,8 @@ def handle_get_device_info(conn, wlan):
 
     response_text = f"Temperature: {temperature:.2f} °C\r\n"
     response_text += f"LED Status: {'On' if led.value() else 'Off'}\r\n"
+    gc.collect()
+    response_text += f"Heap: {gc.mem_free()} bytes free, {gc.mem_alloc()} in use\r\n"
 
     response_text += "Wi-Fi Information:\r\n"
     for key, value in wifi_info.items():
