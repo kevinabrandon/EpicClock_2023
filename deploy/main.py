@@ -125,7 +125,7 @@ last_crash = 0
 
 # The DS3231 only gives whole seconds. update_display notes when the second last changed and
 # estimates how far into the current second we are, so the seconds bars can sweep instead of tick.
-DISPLAY_PERIOD_MS = 250
+DISPLAY_PERIOD_MS = 125   # 8 frames a second; the fade on the seconds bar gets about 15 steps per column
 last_s = -1
 second_started = 0
 sec_frac = 0.0
@@ -143,7 +143,7 @@ def update_display(timer):
             second_started = now
             last_s = s
         sec_frac = min(time.ticks_diff(now, second_started) / 1000, 0.99)
-        is_blink = sec_frac < 0.5   # the colon blinks in step with the seconds
+        is_blink = sec_frac < 0.5   # 1 Hz, in step with the seconds; only critical-time digits blink (the colon never has)
 
         #todo fix colon color override for stale time
         #colon_color_override = update_colon_color(tlocal, hist.get_last_time_check())
