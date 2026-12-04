@@ -147,8 +147,11 @@ def counter():
 #     NUMBERED_SECONDS = 2
 #     BORRING_MODE = 3
          
-def render_time(hours, mins, sec, isAM, color_digits, color_colon, seconds_color, am_color, brightness, render_style = RenderStyles.NUMBERED_SECONDS):
-    ''' Writes the time digits to the display. Doesn't clear or show.'''
+def render_time(hours, mins, sec, isAM, color_digits, color_colon, seconds_color, am_color, brightness, render_style = RenderStyles.NUMBERED_SECONDS, sec_frac = 0.0):
+    ''' Writes the time digits to the display. Doesn't clear or show.
+    sec_frac (0 to 1) is how far into the current second we are; the seconds bars use it to
+    sweep smoothly instead of stepping once a second.'''
+    seconds = sec + sec_frac
     if render_style == RenderStyles.BORING_MODE:
         digit_column = [3,9,13,17,23]
     elif render_style == RenderStyles.RAINBOW_MODE:
@@ -171,8 +174,8 @@ def render_time(hours, mins, sec, isAM, color_digits, color_colon, seconds_color
     alphabet.render(np, digit_column[3], dim_color(color_digits, brightness), str_mins[0])
     alphabet.render(np, digit_column[4], dim_color(color_digits, brightness), str_mins[1])
 
-    if render_style == RenderStyles.SHORT_SECOND_LINE:  
-        partialMin = sec/60*7
+    if render_style == RenderStyles.SHORT_SECOND_LINE:
+        partialMin = seconds/60*7
         full = int(partialMin)
         remainderFraction = partialMin-full
         #Draw Seconds line
@@ -185,7 +188,7 @@ def render_time(hours, mins, sec, isAM, color_digits, color_colon, seconds_color
         set_color(25+full,6,dim_color(dim_color(seconds_color, brightness), remainderFraction))
         draw_am_pm(isAM, am_color, brightness)
     elif render_style == RenderStyles.LONG_SECOND_LINE:
-        partialMin = sec/60*32
+        partialMin = seconds/60*32
         full = int(partialMin)
         remainderFraction = partialMin-full
         #Draw Seconds line
@@ -197,9 +200,15 @@ def render_time(hours, mins, sec, isAM, color_digits, color_colon, seconds_color
         alphabet.render_char(get_char_at_index(sec,1),25,dim_color(seconds_color, brightness), size='3x5')
         alphabet.render_char(get_char_at_index(sec,0),29,dim_color(seconds_color, brightness), size='3x5')
     elif render_style == RenderStyles.RAINBOW_MODE:
-        # Rainbow seconds bar across the top row, filling left to right over the minute
-        for x in range(int(sec / 59.0 * PANEL_WIDTH)):
+        # Rainbow seconds bar across the top row, filling left to right over the minute. The leading
+        # column fades in from dark as its 1.875 s pass, so the bar sweeps rather than ticks.
+        position = seconds / 60.0 * PANEL_WIDTH     # 0 at the top of the minute, 32 at the end
+        full = int(position)
+        for x in range(min(full, PANEL_WIDTH)):
             set_color(x, 7, dim_color(gradient.SECONDS_COLORS[x], brightness))
+        if 0 <= full < PANEL_WIDTH:
+            fade = position - full
+            set_color(full, 7, dim_color(gradient.SECONDS_COLORS[full], brightness * fade * fade))   # eased, so it starts from dark
 
         
 

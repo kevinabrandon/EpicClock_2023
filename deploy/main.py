@@ -123,12 +123,27 @@ is_blink = False
 crash_counter = 0
 last_crash = 0
 
+# The DS3231 only gives whole seconds. update_display notes when the second last changed and
+# estimates how far into the current second we are, so the seconds bars can sweep instead of tick.
+DISPLAY_PERIOD_MS = 250
+last_s = -1
+second_started = 0
+sec_frac = 0.0
+
 def update_display(timer):
     global blink_even, blink_counter, digit_color, brightness, is_blink, crash_counter, last_crash
-    
+    global last_s, second_started, sec_frac
+
     try:
         gc.collect()
         tlocal = find_time()
+
+        now = time.ticks_ms()
+        if s != last_s:
+            second_started = now
+            last_s = s
+        sec_frac = min(time.ticks_diff(now, second_started) / 1000, 0.99)
+        is_blink = sec_frac < 0.5   # the colon blinks in step with the seconds
 
         #todo fix colon color override for stale time
         #colon_color_override = update_colon_color(tlocal, hist.get_last_time_check())
@@ -149,11 +164,9 @@ def update_display(timer):
         #print(f"timer fired. Digit color: {digit_color}")
 
         neo.solid(neo.c_black)
-        neo.render_time(h12, m, s, is_am, digit_color_override, colon_color_override, seconds_color, am_color, brightness, render_style)
+        neo.render_time(h12, m, s, is_am, digit_color_override, colon_color_override, seconds_color, am_color, brightness, render_style, sec_frac)
         draw_menu_light()
         neo.show()
-        is_blink = not is_blink
-        last_s = s
         gc.collect()
         #if is_blink: raise Exception("Test exception in display timer!") #used to test the crash logging
     except Exception as e:
@@ -344,7 +357,7 @@ def set_internal_clock(t):
     ssid, pw = wait_for_network_time(must_connect = not time_valid)
 
 def start_timer():
-    display_timer.init(period=500, mode=Timer.PERIODIC, callback=update_display)
+    display_timer.init(period=DISPLAY_PERIOD_MS, mode=Timer.PERIODIC, callback=update_display)
     
 def stop_timer():
     display_timer.deinit()
@@ -386,7 +399,7 @@ def run():
     startup()
     clock_state = ClockStates.BRIGHTNESS
     state_loops = 0
-    display_timer = Timer(period=500, mode=Timer.PERIODIC, callback=update_display)
+    display_timer = Timer(period=DISPLAY_PERIOD_MS, mode=Timer.PERIODIC, callback=update_display)
     
     #connect to the server
     is_connected = server.connect_wifi(ssid, pw)
