@@ -16,8 +16,10 @@ def generate_color_gradient(length):
     segment_length = (length - 1) / segments
 
     for i in range(length):
-        segment = int(i / segment_length)
-        progress = (i % segment_length) / segment_length
+        # The last entry lands exactly on the end of the last segment (i / segment_length == 4),
+        # which must read as "all the way through segment 3", not "start of a fifth segment".
+        segment = min(int(i / segment_length), segments - 1)
+        progress = (i - segment * segment_length) / segment_length
 
         if segment == 0:  # Red to Yellow
             red, green, blue = 255, int(255 * progress), 0
